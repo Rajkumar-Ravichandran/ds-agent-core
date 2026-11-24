@@ -40,7 +40,7 @@ class ChatModel(Protocol):
 
 
 def default_model() -> str:
-    return os.environ.get("DSAL_MODEL", "ollama/qwen2.5:7b")
+    return os.environ.get("DSAL_MODEL", "ollama_chat/qwen3.5:9b")
 
 
 class LiteLLMModel:
