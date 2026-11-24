@@ -52,9 +52,14 @@ class Episode:
     latency_s: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    messages: list[dict[str, Any]] = field(default_factory=list, repr=False)
+    tools: list[dict[str, Any]] = field(default_factory=list, repr=False)
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        d.pop("messages")
+        d.pop("tools")
+        return d
 
 
 def run_tool_agent(
@@ -74,7 +79,7 @@ def run_tool_agent(
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ]
-    ep = Episode(final=None)
+    ep = Episode(final=None, messages=messages, tools=specs)
     start = time.perf_counter()
     for step in range(max_steps):
         t0 = time.perf_counter()
