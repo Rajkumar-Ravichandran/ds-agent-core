@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -22,7 +23,7 @@ class Reply:
     usage: dict[str, int] = field(default_factory=dict)
 
     def as_message(self) -> dict[str, Any]:
-        msg: dict[str, Any] = {"role": "assistant", "content": self.content}
+        msg: dict[str, Any] = {"role": "assistant", "content": self.content or ""}
         if self.tool_calls:
             msg["tool_calls"] = [
                 {
@@ -36,35 +37,75 @@ class Reply:
 
 
 class ChatModel(Protocol):
-    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply: ...
+    name: str
+
+    def chat(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], seed: int | None = None
+    ) -> Reply: ...
 
 
 def default_model() -> str:
     return os.environ.get("DSAL_MODEL", "ollama_chat/qwen3.5:9b")
 
 
-class LiteLLMModel:
-    def __init__(self, model: str | None = None, temperature: float = 0.0):
-        self.model = model or default_model()
-        self.temperature = temperature
+def _parse_arguments(raw: str | None) -> dict[str, Any]:
+    try:
+        args = json.loads(raw or "{}")
+        return args if isinstance(args, dict) else {"_raw": raw}
+    except json.JSONDecodeError:
+        return {"_raw": raw}
 
-    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
+
+class LiteLLMModel:
+    def __init__(
+        self,
+        model: str | None = None,
+        temperature: float = 0.0,
+        timeout_s: float = 300.0,
+        retries: int = 2,
+    ):
+        self.name = model or default_model()
+        self.temperature = temperature
+        self.timeout_s = timeout_s
+        self.retries = retries
+
+    def chat(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], seed: int | None = None
+    ) -> Reply:
         import litellm
 
-        resp = litellm.completion(
-            model=self.model,
-            messages=messages,
-            tools=tools or None,
-            temperature=self.temperature,
+        kwargs: dict[str, Any] = {
+            "model": self.name,
+            "messages": messages,
+            "tools": tools or None,
+            "temperature": self.temperature,
+            "timeout": self.timeout_s,
+        }
+        if seed is not None:
+            kwargs["seed"] = seed
+        transient = (
+            litellm.exceptions.APIConnectionError,
+            litellm.exceptions.Timeout,
+            litellm.exceptions.RateLimitError,
+            litellm.exceptions.ServiceUnavailableError,
         )
-        msg = resp.choices[0].message
-        calls = []
-        for tc in msg.tool_calls or []:
+        for attempt in range(self.retries + 1):
             try:
-                args = json.loads(tc.function.arguments or "{}")
-            except json.JSONDecodeError:
-                args = {"_raw": tc.function.arguments}
-            calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=args))
+                resp = litellm.completion(**kwargs)
+                break
+            except transient:
+                if attempt == self.retries:
+                    raise
+                time.sleep(2**attempt)
+        msg = resp.choices[0].message
+        calls = [
+            ToolCall(
+                id=tc.id or f"call_{i}",
+                name=tc.function.name,
+                arguments=_parse_arguments(tc.function.arguments),
+            )
+            for i, tc in enumerate(msg.tool_calls or [])
+        ]
         usage = getattr(resp, "usage", None)
         return Reply(
             content=msg.content,
@@ -79,11 +120,15 @@ class LiteLLMModel:
 class FakeModel:
     """Returns scripted replies in order; records the messages it was shown."""
 
+    name = "fake"
+
     def __init__(self, replies: list[Reply]):
         self.replies = list(replies)
         self.seen: list[list[dict[str, Any]]] = []
 
-    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
+    def chat(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], seed: int | None = None
+    ) -> Reply:
         self.seen.append([dict(m) for m in messages])
         if not self.replies:
             raise RuntimeError("FakeModel ran out of scripted replies")
