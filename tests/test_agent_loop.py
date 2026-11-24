@@ -1,0 +1,50 @@
+from conftest import call
+
+from dsal.agent_loop import Tool, run_tool_agent
+from dsal.llm import FakeModel, Reply
+
+
+def _tools():
+    def add(a: int, b: int) -> str:
+        return str(a + b)
+
+    adder = Tool(
+        "add",
+        "Add two integers.",
+        {"type": "object", "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}}},
+        add,
+    )
+    finish = Tool(
+        "submit",
+        "Submit the answer.",
+        {"type": "object", "properties": {"value": {"type": "integer"}}},
+        lambda **_: "",
+    )
+    return adder, finish
+
+
+def test_loop_runs_tools_recovers_from_errors_and_finishes():
+    adder, finish = _tools()
+    model = FakeModel(
+        [
+            call("add", a=1),
+            Reply(content="thinking out loud"),
+            call("add", a=1, b=2),
+            call("submit", value=3),
+        ]
+    )
+    events = []
+    ep = run_tool_agent(model, "sys", "1+2?", [adder], finish, emit=lambda e, **d: events.append(e))
+    assert ep.final == {"value": 3}
+    assert ep.steps[0].error and "TypeError" in ep.steps[0].output
+    assert ep.steps[1].output == "3"
+    assert ep.repairs == ["nudge_tool_use"]
+    assert events.count("tool_call") == 2 and events[-1] == "final"
+
+
+def test_loop_stops_at_max_steps():
+    adder, finish = _tools()
+    ep = run_tool_agent(
+        FakeModel([call("add", a=1, b=1)] * 3), "s", "u", [adder], finish, max_steps=3
+    )
+    assert ep.final is None and ep.stopped_reason == "max_steps"
