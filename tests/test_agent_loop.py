@@ -1,7 +1,6 @@
-from conftest import call
-
 from dsal.agent_loop import Tool, run_tool_agent
 from dsal.llm import FakeModel, Reply
+from dsal.testing import call
 
 
 def _tools():
