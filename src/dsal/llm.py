@@ -63,11 +63,15 @@ class LiteLLMModel:
         temperature: float = 0.0,
         timeout_s: float = 300.0,
         retries: int = 2,
+        max_tokens: int | None = 4096,
     ):
         self.name = model or default_model()
         self.temperature = temperature
         self.timeout_s = timeout_s
         self.retries = retries
+        # Reasoning models occasionally generate until the timeout; a cap turns that into a short,
+        # recoverable reply instead of a crashed episode.
+        self.max_tokens = max_tokens
 
     def chat(
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], seed: int | None = None
@@ -83,6 +87,8 @@ class LiteLLMModel:
         }
         if seed is not None:
             kwargs["seed"] = seed
+        if self.max_tokens:
+            kwargs["max_tokens"] = self.max_tokens
         transient = (
             litellm.exceptions.APIConnectionError,
             litellm.exceptions.Timeout,
