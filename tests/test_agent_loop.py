@@ -41,6 +41,12 @@ def test_loop_runs_tools_recovers_from_errors_and_finishes():
     assert events.count("tool_call") == 2 and events[-1] == "final"
 
 
+def test_scripted_tool_calls_have_unique_ids():
+    replies = [call("add", a=1, b=2), call("add", a=3, b=4)]
+
+    assert len({reply.tool_calls[0].id for reply in replies}) == 2
+
+
 def test_loop_stops_at_max_steps():
     adder, finish = _tools()
     ep = run_tool_agent(
