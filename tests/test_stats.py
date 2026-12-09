@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from dsal.stats import (
     corrected_prevalence,
@@ -24,6 +25,21 @@ def test_paired_difference():
     a, b = np.zeros(20), np.ones(20)
     d = paired_bootstrap_diff(a, b)
     assert d["diff"] == 1.0 and d["lo"] == 1.0 and d["p_not_better"] == 0.0
+
+
+@pytest.mark.parametrize("n_boot,alpha", [(0, 0.05), (-1, 0.05), (10, 0), (10, 1)])
+def test_item_bootstrap_rejects_invalid_resampling_parameters(n_boot, alpha):
+    with pytest.raises(ValueError):
+        item_bootstrap(np.array([1.0]), n_boot=n_boot, alpha=alpha)
+
+
+def test_bootstraps_reject_invalid_samples():
+    with pytest.raises(ValueError, match="equal length"):
+        paired_bootstrap_diff(np.array([1.0]), np.array([1.0, 2.0]))
+    with pytest.raises(ValueError, match="non-empty"):
+        paired_bootstrap_diff(np.array([]), np.array([]))
+    with pytest.raises(ValueError, match="finite"):
+        item_bootstrap(np.array([np.nan]))
 
 
 def test_mcnemar_and_prevalence_correction():

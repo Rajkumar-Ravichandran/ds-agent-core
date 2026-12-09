@@ -7,6 +7,13 @@ import math
 import numpy as np
 
 
+def _validate_bootstrap(n_boot: int, alpha: float) -> None:
+    if isinstance(n_boot, bool) or not isinstance(n_boot, int) or n_boot <= 0:
+        raise ValueError("n_boot must be a positive integer")
+    if not math.isfinite(alpha) or not 0 < alpha < 1:
+        raise ValueError("alpha must be between 0 and 1")
+
+
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     if n == 0:
         return (0.0, 0.0)
@@ -24,9 +31,12 @@ def item_bootstrap(
 
     Resampling items, not (item, seed) pairs, respects that seeds of one item are correlated.
     """
+    _validate_bootstrap(n_boot, alpha)
     per_item = np.asarray(per_item, dtype=float)
     if len(per_item) == 0:
         return (0.0, 0.0)
+    if not np.isfinite(per_item).all():
+        raise ValueError("per_item must contain only finite scores")
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(per_item), size=(n_boot, len(per_item)))
     means = per_item[idx].mean(axis=1)
@@ -37,7 +47,12 @@ def paired_bootstrap_diff(
     a: np.ndarray, b: np.ndarray, n_boot: int = 5000, seed: int = 0, alpha: float = 0.05
 ) -> dict[str, float]:
     """Difference b - a over the same items, with CI and the share of resamples where b <= a."""
+    _validate_bootstrap(n_boot, alpha)
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    if a.ndim != 1 or b.ndim != 1 or len(a) != len(b) or len(a) == 0:
+        raise ValueError("a and b must be non-empty one-dimensional arrays of equal length")
+    if not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("a and b must contain only finite scores")
     d = b - a
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(d), size=(n_boot, len(d)))
