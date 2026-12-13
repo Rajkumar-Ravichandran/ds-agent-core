@@ -41,6 +41,23 @@ def test_loop_runs_tools_recovers_from_errors_and_finishes():
     assert events.count("tool_call") == 2 and events[-1] == "final"
 
 
+def test_loop_rejects_malformed_final_arguments_and_recovers():
+    adder, finish = _tools()
+    model = FakeModel(
+        [
+            call("submit", _raw='{"value":'),
+            call("submit", value=3),
+        ]
+    )
+
+    episode = run_tool_agent(model, "sys", "answer", [adder], finish)
+
+    assert episode.final == {"value": 3}
+    assert episode.steps[0].error
+    assert "Arguments were not valid JSON" in episode.steps[0].output
+    assert episode.steps[1].tool == "submit"
+
+
 def test_scripted_tool_calls_have_unique_ids():
     replies = [call("add", a=1, b=2), call("add", a=3, b=4)]
 
