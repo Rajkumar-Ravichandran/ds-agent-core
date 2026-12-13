@@ -107,23 +107,33 @@ def run_tool_agent(
             ep.repairs.append("nudge_tool_use")
             continue
         for call in reply.tool_calls:
-            if call.name == finish.name:
+            if call.name == finish.name and "_raw" not in call.arguments:
                 ep.final = call.arguments
                 ep.steps.append(ToolStep(call.name, call.arguments, ""))
                 emit("final", step=step, arguments=call.arguments)
                 ep.latency_s = round(time.perf_counter() - start, 3)
                 return ep
-            tool = by_name.get(call.name)
             t1 = time.perf_counter()
-            if tool is None:
-                output, error = f"Unknown tool {call.name!r}. Available: {', '.join(by_name)}", True
-            elif "_raw" in call.arguments:
-                output, error = f"Arguments were not valid JSON: {call.arguments['_raw']!r}", True
+            if call.name == finish.name:
+                output = f"Arguments were not valid JSON: {call.arguments['_raw']!r}"
+                error = True
             else:
-                try:
-                    output, error = tool.fn(**call.arguments), False
-                except Exception as e:  # returned to the model so it can recover
-                    output, error = f"Error: {type(e).__name__}: {e}", True
+                tool = by_name.get(call.name)
+                if tool is None:
+                    output, error = (
+                        f"Unknown tool {call.name!r}. Available: {', '.join(by_name)}",
+                        True,
+                    )
+                elif "_raw" in call.arguments:
+                    output, error = (
+                        f"Arguments were not valid JSON: {call.arguments['_raw']!r}",
+                        True,
+                    )
+                else:
+                    try:
+                        output, error = tool.fn(**call.arguments), False
+                    except Exception as e:  # returned to the model so it can recover
+                        output, error = f"Error: {type(e).__name__}: {e}", True
             emit(
                 "tool_call",
                 step=step,
