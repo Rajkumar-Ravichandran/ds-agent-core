@@ -45,6 +45,8 @@ works the same in each.
 
 ## Setup
 
+Supports Python 3.11–3.15. Install and test with `uv`.
+
 ```bash
 uv sync && uv run pytest -q
 ```

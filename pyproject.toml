@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Shared core for the agentic data science projects: model wrapper, agent loop, tracing, repair, statistics."
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.11,<3.13"
+requires-python = ">=3.11,<3.16"
 dependencies = [
     "litellm>=1.50",
     "numpy>=1.26",
