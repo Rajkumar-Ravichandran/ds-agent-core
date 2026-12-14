@@ -15,6 +15,13 @@ def _validate_bootstrap(n_boot: int, alpha: float) -> None:
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for k successes in n trials."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+        raise ValueError("n must be a non-negative integer")
+    if isinstance(k, bool) or not isinstance(k, int) or not 0 <= k <= n:
+        raise ValueError("k must be an integer between 0 and n")
+    if not math.isfinite(z) or z <= 0:
+        raise ValueError("z must be finite and positive")
     if n == 0:
         return (0.0, 0.0)
     p = k / n
@@ -67,6 +74,9 @@ def paired_bootstrap_diff(
 
 def mcnemar_exact(b_only: int, a_only: int) -> float:
     """Two-sided exact McNemar p-value from discordant pair counts."""
+    for name, count in (("b_only", b_only), ("a_only", a_only)):
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
     n = b_only + a_only
     if n == 0:
         return 1.0
@@ -77,6 +87,9 @@ def mcnemar_exact(b_only: int, a_only: int) -> float:
 
 def corrected_prevalence(observed: float, tpr: float, tnr: float) -> float:
     """Rogan-Gladen correction of a rate measured by an imperfect judge."""
+    for name, rate in (("observed", observed), ("tpr", tpr), ("tnr", tnr)):
+        if not math.isfinite(rate) or not 0 <= rate <= 1:
+            raise ValueError(f"{name} must be between 0 and 1")
     denom = tpr + tnr - 1
     if denom <= 0:
         return float("nan")
