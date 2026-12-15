@@ -73,7 +73,13 @@ def run_tool_agent(
     emit: Emit = null_emit,
     repair: bool = True,
 ) -> Episode:
-    by_name = {t.name: t for t in [*tools, finish]}
+    by_name: dict[str, Tool] = {}
+    for tool in [*tools, finish]:
+        if not isinstance(tool.name, str) or not tool.name.strip():
+            raise ValueError("tool names must be non-empty strings")
+        if tool.name in by_name:
+            raise ValueError(f"duplicate tool name: {tool.name}")
+        by_name[tool.name] = tool
     specs = [t.spec() for t in by_name.values()]
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system},

@@ -1,3 +1,5 @@
+import pytest
+
 from dsal.agent_loop import Tool, run_tool_agent
 from dsal.llm import FakeModel, Reply
 from dsal.testing import call
@@ -70,3 +72,27 @@ def test_loop_stops_at_max_steps():
         FakeModel([call("add", a=1, b=1)] * 3), "s", "u", [adder], finish, max_steps=3
     )
     assert ep.final is None and ep.stopped_reason == "max_steps"
+
+
+def test_loop_rejects_duplicate_tool_names_before_calling_model():
+    adder, finish = _tools()
+    duplicate = Tool("add", "Different action.", {"type": "object"}, lambda: "wrong")
+
+    with pytest.raises(ValueError, match="duplicate tool name: add"):
+        run_tool_agent(FakeModel([]), "sys", "user", [adder, duplicate], finish)
+
+
+def test_loop_rejects_finish_tool_name_collision():
+    adder, _ = _tools()
+    finish = Tool("add", "Submit the answer.", {"type": "object"}, lambda **_: "")
+
+    with pytest.raises(ValueError, match="duplicate tool name: add"):
+        run_tool_agent(FakeModel([]), "sys", "user", [adder], finish)
+
+
+def test_loop_rejects_blank_tool_names():
+    blank = Tool("  ", "No name.", {"type": "object"}, lambda: "")
+    _, finish = _tools()
+
+    with pytest.raises(ValueError, match="tool names must be non-empty strings"):
+        run_tool_agent(FakeModel([]), "sys", "user", [blank], finish)
