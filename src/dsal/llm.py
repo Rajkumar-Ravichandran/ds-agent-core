@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 from dataclasses import dataclass, field
@@ -66,6 +67,28 @@ class LiteLLMModel:
         max_tokens: int | None = 4096,
     ):
         self.name = model or default_model()
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("model name must be non-empty")
+        if (
+            isinstance(temperature, bool)
+            or not isinstance(temperature, (int, float))
+            or not math.isfinite(temperature)
+            or temperature < 0
+        ):
+            raise ValueError("temperature must be finite and non-negative")
+        if (
+            isinstance(timeout_s, bool)
+            or not isinstance(timeout_s, (int, float))
+            or not math.isfinite(timeout_s)
+            or timeout_s <= 0
+        ):
+            raise ValueError("timeout_s must be finite and positive")
+        if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+            raise ValueError("retries must be a non-negative integer")
+        if max_tokens is not None and (
+            isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 0
+        ):
+            raise ValueError("max_tokens must be a non-negative integer or None")
         self.temperature = temperature
         self.timeout_s = timeout_s
         self.retries = retries
