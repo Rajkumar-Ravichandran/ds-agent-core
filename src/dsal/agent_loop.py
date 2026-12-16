@@ -80,6 +80,8 @@ def run_tool_agent(
         if tool.name in by_name:
             raise ValueError(f"duplicate tool name: {tool.name}")
         by_name[tool.name] = tool
+    if max_steps < 1:
+        raise ValueError("max_steps must be at least 1")
     specs = [t.spec() for t in by_name.values()]
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system},

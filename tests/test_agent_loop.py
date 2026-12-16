@@ -74,6 +74,14 @@ def test_loop_stops_at_max_steps():
     assert ep.final is None and ep.stopped_reason == "max_steps"
 
 
+@pytest.mark.parametrize("max_steps", [0, -1])
+def test_loop_rejects_non_positive_step_limit(max_steps):
+    adder, finish = _tools()
+
+    with pytest.raises(ValueError, match="max_steps must be at least 1"):
+        run_tool_agent(FakeModel([]), "s", "u", [adder], finish, max_steps=max_steps)
+
+
 def test_loop_rejects_duplicate_tool_names_before_calling_model():
     adder, finish = _tools()
     duplicate = Tool("add", "Different action.", {"type": "object"}, lambda: "wrong")
